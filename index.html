@@ -32,7 +32,7 @@ button:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
 <canvas id="c"></canvas>
 <div class="msg" id="msg">Starting the camera…</div>
 </div>
-<footer id="tip"><b>Point</b> with your index finger to move the dot. <b>Pinch</b> thumb and index together to click. <b>Pinch and move</b> to scroll. Keep this window open beside the dashboard. Nothing is recorded or sent, only the dot's position.</footer>
+<footer id="tip"><b>Move your hand</b> to move the dot. <b>Pinch</b> thumb and index together to click. <b>Pinch and move</b> to scroll. Keep this window open beside the dashboard. Nothing is recorded or sent, only the dot's position.</footer>
 </main>
 <script type="module">
 const V='0.10.14';
@@ -60,11 +60,16 @@ v.srcObject=s;await v.play();
 }catch(e){say(e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow the camera for this page in your browser settings, then reload.':'No camera was found, or another app is using it.');throw e}
 say('Show your hand to the camera.');
 /* map the middle of the camera view to the whole screen, so small moves reach the edges */
-const BX=[.18,.82],BY=[.16,.74];
+const BX=[.2,.8],BY=[.22,.72];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-let sx=null,sy=null,pinch=false,last=-1,seen=0;
+/* One Euro filter: smooth when the hand is still, quick when it moves */
+function OE(mc,beta){let x=null,dx=0,t0=0;const al=(c,dt)=>1/(1+1/(2*Math.PI*c*dt));
+return(v,t)=>{if(x===null){x=v;t0=t;return v}const dt=Math.max(1e-3,(t-t0)/1000);t0=t;const d=(v-x)/dt;dx+=al(1,dt)*(d-dx);x+=al(mc+beta*Math.abs(dx),dt)*(v-x);return x}}
+let fx=OE(1.5,3),fy=OE(1.5,3);
+let pinch=false,on=0,offc=0,last=-1,seen=0,hold=null;
+const D3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.6);
 function send(o){if(op&&!op.closed){try{op.postMessage(Object.assign({t:'ih'},o),'*')}catch(e){}}}
-function draw(h,px,py){
+function draw(h){
 const W=c.width=c.clientWidth*devicePixelRatio,H=c.height=c.clientHeight*devicePixelRatio;
 g.clearRect(0,0,W,H);if(!h)return;
 /* video is object-fit:cover, mirrored: map landmark space to the canvas the same way */
@@ -74,6 +79,7 @@ const L=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20]
 g.lineWidth=3*devicePixelRatio;g.strokeStyle='rgba(255,255,255,.75)';g.lineCap='round';
 L.forEach(l=>{g.beginPath();l.forEach((i,k)=>{const [x,y]=P(h[i]);k?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()});
 [4,8].forEach(i=>{const [x,y]=P(h[i]);g.beginPath();g.arc(x,y,7*devicePixelRatio,0,7);g.fillStyle=pinch?'#FF5A00':'#fff';g.fill()});
+const k=P({x:(h[5].x+h[9].x)/2,y:(h[5].y+h[9].y)/2});g.beginPath();g.arc(k[0],k[1],6*devicePixelRatio,0,7);g.fillStyle='#FFB703';g.fill();
 /* the active area */
 const a=P({x:BX[0],y:BY[0]}),b=P({x:BX[1],y:BY[1]});
 g.setLineDash([6*devicePixelRatio,6*devicePixelRatio]);g.lineWidth=1.5*devicePixelRatio;g.strokeStyle='rgba(255,255,255,.35)';
@@ -82,20 +88,20 @@ g.strokeRect(Math.min(a[0],b[0]),a[1],Math.abs(b[0]-a[0]),b[1]-a[1]);g.setLineDa
 function frame(){
 if(v.readyState>=2&&v.currentTime!==last){
 last=v.currentTime;
-const r=lm.detectForVideo(v,performance.now()),h=r.landmarks&&r.landmarks[0];
+const now=performance.now(),r=lm.detectForVideo(v,now),h=r.landmarks&&r.landmarks[0];
 if(h){
-seen=performance.now();say('');dot.classList.add('on');
-const d=Math.hypot(h[4].x-h[8].x,h[4].y-h[8].y),palm=Math.hypot(h[0].x-h[9].x,h[0].y-h[9].y)||.1,q=d/palm;
-if(!pinch&&q<.3)pinch=true;else if(pinch&&q>.45)pinch=false;
-/* the point between thumb and index stays still while you pinch */
-const mx=1-(h[4].x+h[8].x)/2,my=(h[4].y+h[8].y)/2;
+seen=now;say('');dot.classList.add('on');
+/* pinch: thumb tip to index tip, measured against the palm so distance from the camera does not matter */
+const q=D3(h[4],h[8])/(D3(h[0],h[9])||.1);
+if(!pinch){if(q<.27){if(++on>=2){pinch=true;offc=0;hold=now}}else on=0}
+else{if(q>.42){if(++offc>=3){pinch=false;on=0}}else offc=0}
+/* the pointer follows the knuckles, which stay still when the fingers close */
+const mx=1-(h[5].x+h[9].x)/2,my=(h[5].y+h[9].y)/2;
 const tx=clamp((mx-BX[0])/(BX[1]-BX[0]),0,1),ty=clamp((my-BY[0])/(BY[1]-BY[0]),0,1);
-if(sx===null){sx=tx;sy=ty}
-const sp=Math.hypot(tx-sx,ty-sy),al=clamp(.18+sp*9,.18,.8);
-sx+=(tx-sx)*al;sy+=(ty-sy)*al;
-send({h:1,x:sx,y:sy,p:pinch?1:0});draw(h);
+let sx=fx(tx,now),sy=fy(ty,now);
+send({h:1,x:clamp(sx,0,1),y:clamp(sy,0,1),p:pinch?1:0});draw(h);
 }else{
-if(performance.now()-seen>300){if(seen){send({h:0});seen=0}dot.classList.remove('on');pinch=false;sx=null;draw(null);say('Show your hand to the camera.')}
+if(now-seen>350){if(seen){send({h:0});seen=0}dot.classList.remove('on');pinch=false;on=offc=0;fx=OE(1.5,3);fy=OE(1.5,3);draw(null);say('Show your hand to the camera.')}
 }
 }
 (v.requestVideoFrameCallback?v.requestVideoFrameCallback(frame):requestAnimationFrame(frame));
