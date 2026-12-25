@@ -8,7 +8,8 @@
 :root{--ink:#2A0B3D;--soft:#6A5478;--orange:#FF5A00;--pink:#D6186F;--purple:#6F259F}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:linear-gradient(135deg,#FFE7D6,#FFEAF4 50%,#EFE4FF)}
-main{height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
+main{height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:10px}
+body.linked footer{display:none}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 h1{font-size:17px;margin:0;font-weight:800;letter-spacing:-.01em}
 .dot{width:10px;height:10px;border-radius:50%;background:#C9B8D3;display:inline-block;margin-right:8px;vertical-align:1px}
@@ -41,7 +42,7 @@ const say=t=>{msg.textContent=t;msg.hidden=!t};
 const op=window.opener;
 if(!op)document.getElementById('tip').innerHTML='Open this window from the <b>Hand control</b> button on the dashboard. You can still test the tracking here.';
 let linked=false;
-window.addEventListener('message',e=>{if(e.data&&e.data.t==='ih-ok'){linked=true;document.getElementById('tip').innerHTML='<b>Connected to the dashboard.</b> Point to move the dot, pinch to click, pinch and move to scroll. Keep this window open.'}});
+window.addEventListener('message',e=>{if(e.data&&e.data.t==='ih-ok'){linked=true;document.body.classList.add('linked');document.getElementById('tip').innerHTML='<b>Connected to the dashboard.</b> Point to move the dot, pinch to click, pinch and move to scroll. Keep this window open.'}});
 function hello(){if(op&&!op.closed&&!linked){try{op.postMessage({t:'ih',hello:1},'*')}catch(e){}}}
 setInterval(hello,1000);hello();
 setTimeout(()=>{if(!linked)document.getElementById('tip').innerHTML=op?'<b>Not connected yet.</b> Close this window, reload the dashboard (Ctrl+Shift+R), then click Hand again.':'<b>Not connected:</b> this window lost its link to the dashboard. Close it and click Hand on the dashboard again.'},6000);
@@ -50,17 +51,17 @@ let lm;
 try{
 const {HandLandmarker,FilesetResolver}=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/vision_bundle.mjs`);
 const fs=await FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/wasm`);
-const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.5});
+const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.45,minHandPresenceConfidence:.4,minTrackingConfidence:.4});
 try{lm=await HandLandmarker.createFromOptions(fs,opts('GPU'))}catch(e){lm=await HandLandmarker.createFromOptions(fs,opts('CPU'))}
 }catch(e){say('The hand tracker could not load. Your network may block cdn.jsdelivr.net or storage.googleapis.com.');throw e}
 say('Allow the camera when your browser asks.');
 try{
-const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
+const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30},facingMode:'user'},audio:false});
 v.srcObject=s;await v.play();
 }catch(e){say(e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow the camera for this page in your browser settings, then reload.':'No camera was found, or another app is using it.');throw e}
 say('Show your hand to the camera.');
 /* map the middle of the camera view to the whole screen, so small moves reach the edges */
-const BX=[.2,.8],BY=[.22,.72];
+const BX=[.18,.82],BY=[.1,.62];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 /* One Euro filter: smooth when the hand is still, quick when it moves */
 function OE(mc,beta){let x=null,dx=0,t0=0;const al=(c,dt)=>1/(1+1/(2*Math.PI*c*dt));
@@ -101,7 +102,7 @@ const tx=clamp((mx-BX[0])/(BX[1]-BX[0]),0,1),ty=clamp((my-BY[0])/(BY[1]-BY[0]),0
 let sx=fx(tx,now),sy=fy(ty,now);
 send({h:1,x:clamp(sx,0,1),y:clamp(sy,0,1),p:pinch?1:0});draw(h);
 }else{
-if(now-seen>350){if(seen){send({h:0});seen=0}dot.classList.remove('on');pinch=false;on=offc=0;fx=OE(1.5,3);fy=OE(1.5,3);draw(null);say('Show your hand to the camera.')}
+if(now-seen>700){if(seen){send({h:0});seen=0}dot.classList.remove('on');pinch=false;on=offc=0;fx=OE(1.5,3);fy=OE(1.5,3);draw(null);say('Show your hand to the camera.')}
 }
 }
 (v.requestVideoFrameCallback?v.requestVideoFrameCallback(frame):requestAnimationFrame(frame));
