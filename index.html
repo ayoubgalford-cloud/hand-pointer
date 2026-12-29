@@ -22,22 +22,18 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 footer{font-size:12.5px;color:var(--soft);line-height:1.45}
 footer b{color:var(--ink)}
 button{font:inherit;font-weight:700;font-size:13px;border:0;border-radius:99px;padding:8px 14px;background:#fff;color:var(--ink);cursor:pointer}
-#pip{background:linear-gradient(100deg,#FF5A00,#D6186F 55%,#6F259F);color:#fff}
-body.floated .stage{display:none}body.floated main{grid-template-rows:auto 1fr}
-.fl{display:none;place-items:center;text-align:center;font-size:13.5px;color:var(--soft);padding:12px;line-height:1.5}body.floated .fl{display:grid}
 button:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
-<header><h1><span class="dot" id="dot"></span>Hand control</h1><span><button id="pip" type="button" hidden>Float on top</button> <button id="stop" type="button">Stop</button></span></header>
-<div class="stage">
-<video id="v" playsinline muted></video>
-<canvas id="c"></canvas>
-<div class="msg" id="msg">Starting the camera…</div>
-</div>
-<div class="fl"><div><b style="color:var(--ink)">The camera is floating on top.</b><br>You can minimise this window now. Close the small floating window to bring the camera back here.</div></div>
-<footer id="tip"><b>Move your hand</b> to move the dot. <b>Pinch</b> thumb and index together to click. <b>Pinch and move</b> to scroll. Keep this window open beside the dashboard. Nothing is recorded or sent, only the dot's position.</footer>
+  <header><h1><span class="dot" id="dot"></span>Hand control</h1><button id="stop" type="button">Stop</button></header>
+  <div class="stage">
+    <video id="v" playsinline muted></video>
+    <canvas id="c"></canvas>
+    <div class="msg" id="msg">Starting the camera…</div>
+  </div>
+  <footer id="tip"><b>Move your hand</b> to move the dot. <b>Pinch</b> thumb and index together to click. <b>Pinch and move</b> to scroll. Keep this window open beside the dashboard. Nothing is recorded or sent, only the dot's position.</footer>
 </main>
 <script type="module">
 const V='0.10.14';
@@ -46,22 +42,22 @@ const say=t=>{msg.textContent=t;msg.hidden=!t};
 const op=window.opener;
 if(!op)document.getElementById('tip').innerHTML='Open this window from the <b>Hand control</b> button on the dashboard. You can still test the tracking here.';
 let linked=false;
-window.addEventListener('message',e=>{if(e.data&&e.data.t==='ih-ok'){linked=true;document.body.classList.add('linked');document.getElementById('tip').innerHTML='<b>Connected to the dashboard.</b> Point to move the dot, pinch to click, pinch and move to scroll. Keep this window open, or press <b>Float on top</b> to shrink it to a small window that stays above the dashboard.'}});
+window.addEventListener('message',e=>{if(e.data&&e.data.t==='ih-ok'){linked=true;document.body.classList.add('linked');document.getElementById('tip').innerHTML='<b>Connected to the dashboard.</b> Point to move the dot, pinch to click, pinch and move to scroll. Keep this window open.'}});
 function hello(){if(op&&!op.closed&&!linked){try{op.postMessage({t:'ih',hello:1},'*')}catch(e){}}}
 setInterval(hello,1000);hello();
 setTimeout(()=>{if(!linked)document.getElementById('tip').innerHTML=op?'<b>Not connected yet.</b> Close this window, reload the dashboard (Ctrl+Shift+R), then click Hand again.':'<b>Not connected:</b> this window lost its link to the dashboard. Close it and click Hand on the dashboard again.'},6000);
 document.getElementById('stop').onclick=()=>{try{op&&op.postMessage({t:'ih',h:0,bye:1},'*')}catch(e){}window.close()};
 let lm;
 try{
-const {HandLandmarker,FilesetResolver}=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/vision_bundle.mjs`);
-const fs=await FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/wasm`);
-const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.45,minHandPresenceConfidence:.4,minTrackingConfidence:.4});
-try{lm=await HandLandmarker.createFromOptions(fs,opts('GPU'))}catch(e){lm=await HandLandmarker.createFromOptions(fs,opts('CPU'))}
+  const {HandLandmarker,FilesetResolver}=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/vision_bundle.mjs`);
+  const fs=await FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/wasm`);
+  const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.45,minHandPresenceConfidence:.4,minTrackingConfidence:.4});
+  try{lm=await HandLandmarker.createFromOptions(fs,opts('GPU'))}catch(e){lm=await HandLandmarker.createFromOptions(fs,opts('CPU'))}
 }catch(e){say('The hand tracker could not load. Your network may block cdn.jsdelivr.net or storage.googleapis.com.');throw e}
 say('Allow the camera when your browser asks.');
 try{
-const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30},facingMode:'user'},audio:false});
-v.srcObject=s;await v.play();
+  const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30},facingMode:'user'},audio:false});
+  v.srcObject=s;await v.play();
 }catch(e){say(e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow the camera for this page in your browser settings, then reload.':'No camera was found, or another app is using it.');throw e}
 say('Show your hand to the camera.');
 
@@ -70,7 +66,7 @@ const BX=[.18,.82],BY=[.1,.62];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 /* One Euro filter: smooth when the hand is still, quick when it moves */
 function OE(mc,beta){let x=null,dx=0,t0=0;const al=(c,dt)=>1/(1+1/(2*Math.PI*c*dt));
-return(v,t)=>{if(x===null){x=v;t0=t;return v}const dt=Math.max(1e-3,(t-t0)/1000);t0=t;const d=(v-x)/dt;dx+=al(1,dt)*(d-dx);x+=al(mc+beta*Math.abs(dx),dt)*(v-x);return x}}
+  return(v,t)=>{if(x===null){x=v;t0=t;return v}const dt=Math.max(1e-3,(t-t0)/1000);t0=t;const d=(v-x)/dt;dx+=al(1,dt)*(d-dx);x+=al(mc+beta*Math.abs(dx),dt)*(v-x);return x}}
 let fx=OE(1.5,3),fy=OE(1.5,3);
 let pinch=false,on=0,offc=0,last=-1,seen=0,hold=null;
 const D3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.6);
@@ -110,24 +106,9 @@ send({h:1,x:clamp(sx,0,1),y:clamp(sy,0,1),p:pinch?1:0});draw(h);
 if(now-seen>700){if(seen){send({h:0});seen=0}dot.classList.remove('on');pinch=false;on=offc=0;fx=OE(1.5,3);fy=OE(1.5,3);draw(null);say('Show your hand to the camera.')}
 }
 }
+(v.requestVideoFrameCallback?v.requestVideoFrameCallback(frame):requestAnimationFrame(frame));
 }
-/* run on every new camera frame; a worker clock keeps it going when this window is behind others */
-let lastRun=0;
-function tick(){const now=performance.now();if(now-lastRun<25)return;lastRun=now;try{frame()}catch(e){}}
-let gen=0;function loop(){const my=++gen;const step=()=>{if(my!==gen)return;tick();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(step);else (v.ownerDocument.defaultView||window).requestAnimationFrame(step)};step()}
-loop();
-try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=tick}catch(e){}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&v.paused)v.play().catch(()=>{})});
-/* Float on top: move the camera into an always-on-top window so the dashboard can be used freely */
-const pb=document.getElementById('pip'),stage=document.querySelector('.stage');
-if('documentPictureInPicture' in window){pb.hidden=false;
-pb.onclick=async()=>{try{
-const pw=await documentPictureInPicture.requestWindow({width:260,height:200});
-[...document.styleSheets].forEach(ss=>{try{const st=pw.document.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('\n');pw.document.head.appendChild(st)}catch(e){}});
-const x=pw.document.createElement('style');x.textContent='body{margin:0;background:#2A0B3D;height:100vh}.stage{position:fixed;inset:0;border-radius:0}';pw.document.head.appendChild(x);
-pw.document.title='Hand control';pw.document.body.appendChild(stage);document.body.classList.add('floated');v.play().catch(()=>{});loop();
-pw.addEventListener('pagehide',()=>{document.querySelector('main').insertBefore(stage,document.querySelector('.fl'));document.body.classList.remove('floated');v.play().catch(()=>{});loop()});
-}catch(e){say('Could not float the camera: '+(e&&e.message||e))}};}
+frame();
 setInterval(()=>{if(op&&op.closed){say('The dashboard was closed. You can close this window.')}},1500);
 </script>
 </body>
